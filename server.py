@@ -246,19 +246,20 @@ async def spa_middleware(request: Request, call_next):
     filepath = request.url.path.lstrip("/")
     fullpath = os.path.join(dist_path, filepath)
     
-    # Serve index.html if file doesn't exist (SPA client-side routing fallback)
-    if not filepath or not os.path.exists(fullpath) or os.path.isdir(fullpath):
-        index_file = os.path.join(dist_path, "index.html")
-        if os.path.exists(index_file):
-            return FileResponse(index_file)
-        else:
-            # Fallback when Vite app is not built yet
-            return HTMLResponse(
-                content="<h1>Smart Campus AI API Running</h1><p>Frontend not compiled. Run <code>npm run build</code> to serve the UI.</p>",
-                status_code=200
-            )
-            
-    return await call_next(request)
+    # If the file exists and is a file, serve it directly
+    if filepath and os.path.exists(fullpath) and os.path.isfile(fullpath):
+        return FileResponse(fullpath)
+    
+    # Otherwise, fall back to serving index.html for client-side routing
+    index_file = os.path.join(dist_path, "index.html")
+    if os.path.exists(index_file):
+        return FileResponse(index_file)
+    else:
+        # Fallback when Vite app is not built yet
+        return HTMLResponse(
+            content="<h1>Smart Campus AI API Running</h1><p>Frontend not compiled. Run <code>npm run build</code> to serve the UI.</p>",
+            status_code=200
+        )
 
 if __name__ == "__main__":
     import uvicorn
