@@ -1,7 +1,8 @@
 import os
 import random
+import secrets
 from typing import List, Optional, Dict, Any
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse, HTMLResponse
@@ -133,6 +134,16 @@ announcements_db = [
     }
 ]
 
+# Mock Users Database
+users_db = {
+    "admin@univ.edu": {"email": "admin@univ.edu", "password": "password123", "name": "Admin User", "role": "admin"},
+    "faculty@univ.edu": {"email": "faculty@univ.edu", "password": "password123", "name": "Dr. Alan Turing", "role": "faculty"},
+    "student@univ.edu": {"email": "student@univ.edu", "password": "password123", "name": "Aria Chen", "role": "student"}
+}
+
+# Session tokens mapping: token -> user_info
+active_sessions = {}
+
 # API Schemas
 class Message(BaseModel):
     role: str
@@ -169,25 +180,66 @@ def generate_mock_chat_response(messages: List[Message]) -> str:
     else:
         return "Hello! I am the Smart Campus AI Assistant. I have access to student databases, faculty listings, attendance reports, and campus announcements. How can I assist you with campus management today?"
 
-# API Endpoints
+# API Schemas
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+# Helper to verify auth token
+def get_current_user(request: Request):
+    auth_header = request.headers.get("Authorization")
+    if not auth_header or not auth_header.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    token = auth_header.split(" ")[1]
+    if token not in active_sessions:
+        raise HTTPException(status_code=401, detail="Session expired or invalid")
+    return active_sessions[token]
+
+# Auth Endpoints
+@app.post("/api/auth/login")
+def auth_login(payload: LoginRequest):
+    email = payload.email.lower().strip()
+    user = users_db.get(email)
+    if not user or user["password"] != payload.password:
+        raise HTTPException(status_code=400, detail="Invalid email or password")
+    
+    token = secrets.token_hex(16)
+    user_info = {k: v for k, v in user.items() if k != "password"}
+    active_sessions[token] = user_info
+    return {"token": token, "user": user_info}
+
+@app.post("/api/auth/logout")
+def auth_logout(request: Request):
+    auth_header = request.headers.get("Authorization")
+    if auth_header and auth_header.startswith("Bearer "):
+        token = auth_header.split(" ")[1]
+        if token in active_sessions:
+            del active_sessions[token]
+    return {"detail": "Successfully logged out"}
+
+@app.get("/api/auth/me")
+def auth_me(current_user: dict = Depends(get_current_user)):
+    return current_user
+
+# Protected API Endpoints
 @app.get("/api/students")
-def get_students():
+def get_students(current_user: dict = Depends(get_current_user)):
     return students_db
 
 @app.get("/api/faculty")
-def get_faculty():
+def get_faculty(current_user: dict = Depends(get_current_user)):
     return faculty_db
 
 @app.get("/api/attendance")
-def get_attendance():
+def get_attendance(current_user: dict = Depends(get_current_user)):
     return attendance_db
 
 @app.get("/api/announcements")
-def get_announcements():
+def get_announcements(current_user: dict = Depends(get_current_user)):
     return announcements_db
 
 @app.post("/api/chat")
-def chat(payload: ChatRequest):
+def chat(payload: ChatRequest, current_user: dict = Depends(get_current_user)):
     messages = payload.messages
     system_prompt = payload.system_prompt or "You are a helpful Smart Campus AI administrative assistant. You have access to university databases containing student details, faculty profiles, attendance registries, and announcement boards. Provide concise, professional, and clear answers."
     

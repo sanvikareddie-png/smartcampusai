@@ -8,11 +8,15 @@ import {
   RxChatBubble, 
   RxSun, 
   RxMoon, 
-  RxEyeOpen
+  RxEyeOpen,
+  RxExit
 } from 'react-icons/rx'
 import { FiUsers } from 'react-icons/fi'
+import { useAuth } from '../context/AuthContext'
 
 export default function Sidebar({ darkMode, setDarkMode }) {
+  const { user, logout } = useAuth()
+  
   const menuItems = [
     { name: 'Dashboard', path: '/', icon: RxDashboard },
     { name: 'Students', path: '/students', icon: RxPerson },
@@ -72,15 +76,25 @@ export default function Sidebar({ darkMode, setDarkMode }) {
           )}
         </button>
 
-        {/* User Card */}
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-500 dark:text-slate-400">
-            <RxEyeOpen className="text-xl" />
+        {/* User Card & Sign Out */}
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-primary-500/20 to-secondary-500/20 overflow-hidden border border-slate-200 dark:border-slate-800 flex items-center justify-center text-primary-500 font-bold text-sm">
+              {user?.name ? user.name.split(' ').map(n => n[0]).join('') : 'U'}
+            </div>
+            <div className="flex flex-col flex-1 min-w-0">
+              <span className="text-sm font-bold text-slate-800 dark:text-slate-200 truncate">{user?.name || 'User'}</span>
+              <span className="text-xs text-slate-400 dark:text-slate-500 capitalize truncate">{user?.role || 'Guest'}</span>
+            </div>
           </div>
-          <div className="flex flex-col">
-            <span className="text-sm font-bold text-slate-800 dark:text-slate-200">Admin Panel</span>
-            <span className="text-xs text-slate-400 dark:text-slate-500">Super Admin</span>
-          </div>
+          
+          <button
+            onClick={logout}
+            className="flex items-center justify-center gap-2 w-full px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/20 hover:border-rose-300 dark:hover:border-rose-900/60 font-semibold text-sm transition-all duration-300 active:scale-[0.98]"
+          >
+            <RxExit className="text-lg" />
+            <span>Sign Out</span>
+          </button>
         </div>
       </div>
     </aside>
